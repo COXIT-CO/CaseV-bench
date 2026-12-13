@@ -3,48 +3,96 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import DateTime, Integer, MetaData, Numeric, Text, func
+from sqlalchemy import DateTime, ForeignKey, Integer, MetaData, Numeric, Text, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-# Every table here belongs to `experiments`, the shared research schema. The service's own
-# tables live in `service`, are owned by a different role, and are migrated by a different
-# Alembic project — see `alembic/env.py`, which refuses to look outside this schema.
-SCHEMA = "experiments"
+
+SCHEMA = "casev"
 
 
 class Base(DeclarativeBase):
     metadata = MetaData(schema=SCHEMA)
 
 
-class RunResult(Base):
-    __tablename__ = "run_results"
+class Run(Base):
+    __tablename__ = "runs"
     __table_args__ = {
-        "comment": "One scored (model, document) measurement per row. The shared research store.",
+        "comment": "One run of the raw location-prediction pipeline: weekly CI or full dataset.",
     }
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    run_id: Mapped[str] = mapped_column(Text, primary_key=True)
     model: Mapped[str] = mapped_column(Text)
-    document_id: Mapped[str] = mapped_column(Text)
-    # Free text, author-namespaced: `author/sliding_window`.
-    config_label: Mapped[str] = mapped_column(Text)
-    iou_threshold: Mapped[Decimal] = mapped_column(Numeric(4, 3))
+    status: Mapped[str] = mapped_column(Text)
+    pages_total: Mapped[int] = mapped_column(Integer)
+    pages_scored: Mapped[int] = mapped_column(Integer)
+    prompt_path: Mapped[str] = mapped_column(Text)
+    prompt_sha256: Mapped[str] = mapped_column(Text)
+    render_px_sent: Mapped[int] = mapped_column(Integer)
+    render_provider_cap: Mapped[int] = mapped_column(Integer)
+    render_effective_dpi: Mapped[Decimal] = mapped_column(Numeric(8, 4))
+    generation_temperature: Mapped[Decimal] = mapped_column(Numeric(4, 3))
+    generation_max_output_tokens: Mapped[int] = mapped_column(Integer)
+    dataset_dir: Mapped[str] = mapped_column(Text)
+    dataset_version: Mapped[str] = mapped_column(Text)
     scorer_version: Mapped[str] = mapped_column(Text)
-    author: Mapped[str] = mapped_column(Text)
+    canonical_iou_threshold: Mapped[Decimal] = mapped_column(Numeric(4, 3))
+    iou_sweep: Mapped[list[float]] = mapped_column(JSONB)
+    cost_spent_usd: Mapped[Decimal] = mapped_column(Numeric(10, 6))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+
+class RunDocument(Base):
+    __tablename__ = "run_documents"
+    __table_args__ = {
+        "comment": "One scored (run, document) measurement per row.",
+    }
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    run_id: Mapped[str] = mapped_column(
+        Text, ForeignKey(f"{SCHEMA}.runs.run_id", ondelete="CASCADE")
+    )
+    document_id: Mapped[str] = mapped_column(Text)
+    iou_threshold: Mapped[Decimal] = mapped_column(Numeric(4, 3))
     tp: Mapped[int] = mapped_column(Integer)
     fp: Mapped[int] = mapped_column(Integer)
     fn: Mapped[int] = mapped_column(Integer)
     precision: Mapped[Decimal] = mapped_column(Numeric(6, 5))
     recall: Mapped[Decimal] = mapped_column(Numeric(6, 5))
     f1: Mapped[Decimal] = mapped_column(Numeric(6, 5))
-    # `location-scorer`'s return value, whole. It carries `per_type`, `per_page` and `best_iou`.
-    #  A summary cannot be un-summarized later, so the blob is stored rather than reduced.
     scorer_output: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
 
 
-# Alembic's env.py targets `metadata`. Exposing `Base.metadata` under the old name keeps that
-# contract — and the schema binding — unchanged after the move to declarative mapping.
+class RunPage(Base):
+    __tablename__ = "run_pages"
+    __table_args__ = {
+        "comment": "One attempted page per row: raw response, cost, tokens and latency.",
+    }
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    run_id: Mapped[str] = mapped_column(
+        Text, ForeignKey(f"{SCHEMA}.runs.run_id", ondelete="CASCADE")
+    )
+    document_id: Mapped[str] = mapped_column(Text)
+    page: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(Text)
+    response_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    finish_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    prompt_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    completion_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    total_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    cost_usd: Mapped[Decimal | None] = mapped_column(Numeric(10, 6), nullable=True)
+    latency_seconds: Mapped[Decimal | None] = mapped_column(Numeric(10, 3), nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    attempts: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
 metadata = Base.metadata

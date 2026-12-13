@@ -1,5 +1,4 @@
-"""Alembic environment for the `experiments` schema.
-"""
+"""Alembic environment for the `casev` schema."""
 
 import os
 import sys
@@ -17,7 +16,8 @@ if config.config_file_name is not None:
 
 target_metadata = metadata
 
-URL_VARIABLE = "CASEV_EXPERIMENTS_DDL_DATABASE_URL"
+
+URL_VARIABLE = "CASEV_SERVICE_DATABASE_URL"
 
 
 def database_url() -> str:
@@ -31,6 +31,13 @@ def database_url() -> str:
         if url.startswith(scheme):
             return "postgresql+psycopg://" + url[len(scheme) :]
     return url
+
+
+def include_name(name, type_, parent_names) -> bool:
+    # The database is shared with other benchmarks; never reflect or diff their schemas.
+    if type_ == "schema":
+        return name == SCHEMA
+    return True
 
 
 def include_object(obj, name, type_, reflected, compare_to) -> bool:
@@ -48,6 +55,7 @@ def run_migrations_offline() -> None:
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
         include_schemas=True,
+        include_name=include_name,
         include_object=include_object,
         version_table_schema=SCHEMA,
     )
@@ -68,6 +76,7 @@ def run_migrations_online() -> None:
             connection=connection,
             target_metadata=target_metadata,
             include_schemas=True,
+            include_name=include_name,
             include_object=include_object,
             version_table_schema=SCHEMA,
         )

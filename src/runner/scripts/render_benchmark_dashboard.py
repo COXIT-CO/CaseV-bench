@@ -1,4 +1,4 @@
-"""Render the weekly-benchmark dashboard section of the root README from the `service` schema"""
+"""Render the weekly-benchmark dashboard section of the root README from the `casev` schema"""
 
 from __future__ import annotations
 
@@ -17,14 +17,17 @@ from core.config import MODEL_ROSTER
 DATABASE_URL_ENV_VAR = "CASEV_SERVICE_DATABASE_URL"
 START_MARKER = "<!-- BENCHMARK_DASHBOARD:START -->"
 END_MARKER = "<!-- BENCHMARK_DASHBOARD:END -->"
+# Full-dataset runs share these tables but not the weekly scope, so they stay off the trend.
+WEEKLY_RUN_ID_PATTERN = "weekly-%"
 DEFAULT_README_PATH = Path(__file__).resolve().parents[3] / "README.md"
 
 QUERY = """
 SELECT r.model, (r.created_at AT TIME ZONE 'UTC')::date AS run_date,
        SUM(d.tp) AS tp, SUM(d.fp) AS fp, SUM(d.fn) AS fn
-FROM service.run_documents d
-JOIN service.runs r ON r.run_id = d.run_id
+FROM casev.run_documents d
+JOIN casev.runs r ON r.run_id = d.run_id
 WHERE d.iou_threshold = %(iou_threshold)s
+  AND r.run_id LIKE %(run_id_pattern)s
 GROUP BY r.model, run_date
 ORDER BY r.model, run_date DESC
 """
@@ -46,7 +49,9 @@ def _rates(tp: int, fp: int, fn: int) -> tuple[float, float, float]:
 def fetch_weekly_scores(database_url: str, *, iou_threshold: Decimal) -> dict[str, list[WeekScore]]:
     by_model: dict[str, list[WeekScore]] = {}
     with psycopg.connect(database_url) as conn, conn.cursor() as cur:
-        cur.execute(QUERY, {"iou_threshold": iou_threshold})
+        cur.execute(
+            QUERY, {"iou_threshold": iou_threshold, "run_id_pattern": WEEKLY_RUN_ID_PATTERN}
+        )
         for model, run_date, tp, fp, fn in cur.fetchall():
             _, _, f1 = _rates(tp, fp, fn)
             by_model.setdefault(model, []).append(WeekScore(run_date, f1))

@@ -1,4 +1,4 @@
-"""Publish a completed `casev run` run to the `service` schema"""
+"""Publish a completed `casev run` run to the `casev` schema"""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from core.dataset import resolve_dataset
 DATABASE_URL_ENV_VAR = "CASEV_SERVICE_DATABASE_URL"
 
 INSERT_RUN_SQL = """
-INSERT INTO service.runs
+INSERT INTO casev.runs
     (run_id, model, status, pages_total, pages_scored,
      prompt_path, prompt_sha256, render_px_sent, render_provider_cap, render_effective_dpi,
      generation_temperature, generation_max_output_tokens, dataset_dir, dataset_version,
@@ -33,7 +33,7 @@ VALUES
 """
 
 INSERT_DOCUMENT_SQL = """
-INSERT INTO service.run_documents
+INSERT INTO casev.run_documents
     (id, run_id, document_id, iou_threshold, tp, fp, fn, precision, recall, f1, scorer_output)
 VALUES
     (%(id)s, %(run_id)s, %(document_id)s, %(iou_threshold)s, %(tp)s, %(fp)s, %(fn)s,
@@ -41,7 +41,7 @@ VALUES
 """
 
 INSERT_PAGE_SQL = """
-INSERT INTO service.run_pages
+INSERT INTO casev.run_pages
     (id, run_id, document_id, page, status, response_text, finish_reason,
      prompt_tokens, completion_tokens, total_tokens, cost_usd, latency_seconds, error, attempts)
 VALUES
@@ -200,14 +200,14 @@ def main(argv: list[str] | None = None) -> int:
             database_url=database_url,
         )
     except psycopg.Error as exc:
-        print(f"error: failed to publish to the service store: {exc}", file=sys.stderr)
+        print(f"error: failed to publish to the casev schema: {exc}", file=sys.stderr)
         return 1
 
     for row in document_rows:
         print(f"published {run_row['model']} / {row['document_id']}: f1={row['f1']}")
     print(
         f"published run {run_row['run_id']} ({len(document_rows)} document(s), "
-        f"{len(page_rows)} page(s)) to service.runs"
+        f"{len(page_rows)} page(s)) to casev.runs"
     )
     return 0
 
