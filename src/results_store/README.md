@@ -1,35 +1,31 @@
 # `results_store`
 
-Two schemas in the shared Postgres database, each its own Alembic project:
+The `casev` schema in a Postgres database shared with other benchmarks. Tables are defined in
+`models.py`, migrations live in `alembic/`.
 
-- **`experiments`** — tables defined in `models.py`, migrations in `alembic/`.
-- **`service`** — tables defined in `service_models.py`, migrations in `service_alembic/`.
+- **`casev.runs`** — one run of the raw location-prediction pipeline. `run_id` says which kind:
+  `weekly-…` for the weekly CI workflow, `full-…` for a full-dataset run.
+- **`casev.run_documents`** — one scored (run, document, IoU threshold) measurement per row.
+- **`casev.run_pages`** — one attempted page per row: raw response, cost, tokens and latency.
 
-There is no hand-written `.sql`; every migration is generated from its models file.
+There is no hand-written `.sql`; every migration is generated from `models.py`.
 
 ## Applying a migration
 
 ```bash
-export CASEV_EXPERIMENTS_DDL_DATABASE_URL='postgresql://experiments_ddl:...@.../casev_bench'
-alembic -n experiments upgrade head
-
-export CASEV_SERVICE_DATABASE_URL='postgresql://service_rw:...@.../casev_bench'
-alembic -n service upgrade head
+export CASEV_SERVICE_DATABASE_URL='postgresql://casev:...@.../<database>'
+alembic upgrade head
 ```
 
-The `-n` flag is required. `alembic.ini` has no `[alembic]` section, so a bare `alembic upgrade
-head` fails rather than picking a target.
+The `casev` schema must already exist and be owned by the connecting role.
 
 ## Changing the schema
 
 ```bash
 # edit models.py, then:
-alembic -n experiments revision --autogenerate -m "add the thing"
-
-# or edit service_models.py, then:
-alembic -n service revision --autogenerate -m "add the thing"
+alembic revision --autogenerate -m "add the thing"
 ```
 
-Each project's `env.py` filters autogenerate to its own schema, so it only ever proposes changes
-to that schema's tables. Read the generated revision before committing it — autogenerate sees
+`env.py` limits autogenerate to the `casev` schema, so it never proposes changes to another
+benchmark's tables. Read the generated revision before committing it — autogenerate sees
 shape, not intent.
