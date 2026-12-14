@@ -1,5 +1,5 @@
 # Drift check: fixed prompt, dataset and settings, so only the model can change between runs.
-# Runs go to the `service` schema; the README dashboard is regenerated from that history and
+# Runs go to the `casev` schema; the README dashboard is regenerated from that history and
 # proposed as a PR. Optionally posts results to Slack if SLACK_WEBHOOK_URL is configured as
 # a repo secret.
 name: Weekly benchmark

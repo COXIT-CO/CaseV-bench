@@ -1,8 +1,8 @@
-"""create service tables
+"""create casev tables
 
 Revision ID: 0001
 Revises:
-Create Date: 2026-09-14
+Create Date: 2026-11-22
 """
 
 from typing import Sequence, Union
@@ -51,8 +51,8 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.PrimaryKeyConstraint("run_id"),
-        schema="service",
-        comment="One weekly-benchmark CI run of the raw location-prediction pipeline.",
+        schema="casev",
+        comment="One run of the raw location-prediction pipeline: weekly CI or full dataset.",
     )
     op.create_table(
         "run_documents",
@@ -76,10 +76,10 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.ForeignKeyConstraint(
-            ["run_id"], ["service.runs.run_id"], ondelete="CASCADE"
+            ["run_id"], ["casev.runs.run_id"], ondelete="CASCADE"
         ),
         sa.PrimaryKeyConstraint("id"),
-        schema="service",
+        schema="casev",
         comment="One scored (run, document) measurement per row.",
     )
     op.create_table(
@@ -105,15 +105,15 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.ForeignKeyConstraint(
-            ["run_id"], ["service.runs.run_id"], ondelete="CASCADE"
+            ["run_id"], ["casev.runs.run_id"], ondelete="CASCADE"
         ),
         sa.PrimaryKeyConstraint("id"),
-        schema="service",
+        schema="casev",
         comment="One attempted page per row: raw response, cost, tokens and latency.",
     )
 
 
 def downgrade() -> None:
-    op.drop_table("run_pages", schema="service")
-    op.drop_table("run_documents", schema="service")
-    op.drop_table("runs", schema="service")
+    op.drop_table("run_pages", schema="casev")
+    op.drop_table("run_documents", schema="casev")
+    op.drop_table("runs", schema="casev")
